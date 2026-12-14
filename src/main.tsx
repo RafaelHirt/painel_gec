@@ -288,7 +288,7 @@ function Dashboard({ session, change }: { session: Account; change: (s: Session)
                 {page === 0 ? (
                   <>
                     <div className="graphs">
-                      <Chart rows={rows} select={select} />
+                      <Chart rows={rows} unitRows={unitRows} select={select} />
                       <Composition total={total} />
                     </div>
                     <Chart rows={rows} select={select} balance />

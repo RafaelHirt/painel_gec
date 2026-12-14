@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { fields, type Entry, type Field, type Figures, label, money, totals } from './model'
 import { CostResult, Modal } from './ui'
+import { revenueTerms } from './terms'
 
 const indicators = [
   { key: 'revenue', icon: ArrowDownLeft, color: '#00996d' },
@@ -181,15 +182,16 @@ function scale(values: number[], count: number) {
 }
 function Plot({
   rows,
-  balance,
+  revenue,
   select,
   large,
 }: {
   rows: Entry[]
-  balance: boolean
+  revenue: ReturnType<typeof revenueTerms> | null
   select: (r: Entry) => void
   large: boolean
 }) {
+  const balance = !revenue
   const box = useRef<HTMLDivElement>(null)
   const [width, resize] = useState(700)
   const [at, set] = useState<number | null>(null)
@@ -221,7 +223,7 @@ function Plot({
         [coral, 'Negativo'],
       ]
     : [
-        [green, 'Receita total'],
+        ...revenue.legend.map(({ color, label }) => [color, 'Receita · ' + label]),
         [blue, 'Custo realizado'],
         ...(showTerm ? [[gray, 'T.A. em elaboração']] : []),
       ]
@@ -278,7 +280,7 @@ function Plot({
                   width={bw}
                   height={Math.abs(y(n) - y(0))}
                   rx={Math.min(bw / 4, 4)}
-                  fill={n < 0 ? coral : green}
+                  fill={revenue ? revenue.bars[i].color : n < 0 ? coral : green}
                   opacity={at === null || at === i ? 1 : 0.6}
                 />
                 {(i === last || (i % interval === 0 && Math.min(width - 20, x(last)) - x(i) > 44)) && (
@@ -318,6 +320,7 @@ function Plot({
               tabIndex={0}
               role="button"
               aria-label={'Detalhes de ' + label(r.period, true)}
+              aria-description={revenue?.bars[i].label}
               x={x(i) - step / 2}
               width={step}
               height={height}
@@ -344,7 +347,10 @@ function Plot({
             }}
           >
             <b>{label(current.period, true)}</b>
-            <small>{current.term}</small>
+            <small className="tooltip-term">
+              {revenue && <i style={{ background: revenue.bars[at!].color }} />}
+              {current.term || 'Aditivo não informado'}
+            </small>
             {(balance ? (['balance'] as const) : (['revenue', 'cost'] as const)).map((k) => (
               <div key={k}>
                 {fields[k]} <b>{money(current[k])}</b>
@@ -373,15 +379,18 @@ function Plot({
 }
 export function Chart({
   rows,
+  unitRows = rows,
   balance = false,
   select,
 }: {
   rows: Entry[]
+  unitRows?: Entry[]
   balance?: boolean
   select: (r: Entry) => void
 }) {
   const [expanded, expand] = useState(false)
   const [table, view] = useState(false)
+  const revenue = balance ? null : revenueTerms(unitRows, rows)
   const title = balance ? 'Saldo financeiro mensal' : 'Receita total x custo realizado'
   const plot = (large: boolean) => (
     <>
@@ -391,7 +400,7 @@ export function Chart({
           <span>Antes de glosas e outros descontos</span>
         </div>
       )}
-      <Plot {...{ rows, balance, select, large }} />
+      <Plot {...{ rows, revenue, select, large }} />
     </>
   )
   return (

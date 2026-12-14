@@ -544,6 +544,7 @@ dl .detail-result {
   gap: 7px;
 }
 .legend i,
+.tooltip-term i,
 .parts i {
   width: 10px;
   height: 10px;
@@ -599,6 +600,12 @@ dl .detail-result {
   display: block;
   margin: 3px 0 12px;
   color: var(--muted);
+}
+.tooltip .tooltip-term {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
 }
 .tooltip div {
   display: flex;
