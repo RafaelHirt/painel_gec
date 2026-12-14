@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.netlify/
+.env*
+!.env.example
+.gec/
+*.xlsx
+*.log
+coverage/
+.DS_Store
