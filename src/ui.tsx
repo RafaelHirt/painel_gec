@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X, ChevronDown, Check, Search, type LucideIcon } from 'lucide-react'
+import { compareCosts, money, type Figures } from './model'
+
+export function CostResult({ figures, period = false }: { figures: Figures; period?: boolean }) {
+  const { amount, status } = compareCosts(figures)
+  const tone = amount < 0 ? 'negative' : amount > 0 ? 'positive' : 'neutral'
+  return (
+    <span className={'cost-result ' + tone}>
+      <span>
+        {status}
+        {period && ' no período'}
+      </span>
+      <b>{money(amount)}</b>
+    </span>
+  )
+}
 
 export function useMenu() {
   const [open, set] = useState(false)

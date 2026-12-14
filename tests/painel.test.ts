@@ -10,7 +10,7 @@ import { api } from '../server/api'
 import { cloudStore, sync, type Store } from '../server/store'
 import { localStore } from '../server/local'
 import { download, parseSheet } from '../server/sheet'
-import { totals, selectRows, type Snapshot, type User } from '../src/model'
+import { compareCosts, totals, selectRows, type Snapshot, type User } from '../src/model'
 const header = [
   'Unidade',
   'Mês/Ano',
@@ -99,6 +99,14 @@ test('usa a data de competência, recorre a mês e ano, preserva os centavos e f
   assert.equal(rows[1].proposed, null)
   assert.equal(selectRows(rows, 'Unidade A', '', '02').length, 1)
   assert.equal(selectRows(rows, 'Unidade A', '2025', '02').length, 0)
+})
+test('compara receita e custo por competência e período sem deduzir glosas nem descontos', () => {
+  const rows = selectRows(snapshot.rows, 'Unidade A', '2026', '')
+  assert.deepEqual(compareCosts(rows[0]), { amount: 820, status: 'Superávit' })
+  assert.deepEqual(compareCosts(rows[1]), { amount: -1000, status: 'Déficit' })
+  assert.deepEqual(compareCosts(totals(rows)), { amount: -180, status: 'Déficit' })
+  assert.deepEqual(compareCosts({ revenue: 12345, cost: 12345 }), { amount: 0, status: 'Equilíbrio' })
+  assert.deepEqual(compareCosts({ revenue: 12345, cost: 12346 }), { amount: -1, status: 'Déficit' })
 })
 test('rejeita arquivos sem dados, cabeçalho inválido, valores ilegíveis e linhas duplicadas', () => {
   for (const sheet of [

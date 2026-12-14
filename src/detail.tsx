@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { ArrowDownUp, ChevronDown, ChevronRight, Download, FileSpreadsheet, Printer } from 'lucide-react'
-import { type Entry, type Figures, date, fields, keys, label, money } from './model'
-import { Modal, useMenu } from './ui'
+import { type Entry, type Figures, compareCosts, date, fields, keys, label, money } from './model'
+import { CostResult, Modal, useMenu } from './ui'
 
 function exportCsv(rows: Entry[]) {
   const quote = (s: string) => '"' + (/^[=+@\-\t\r]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"'
@@ -13,12 +13,16 @@ function exportCsv(rows: Entry[]) {
     'Fim',
     ...Object.values(fields),
     'T.A. em elaboração',
+    'Receita total menos custo realizado',
+    'Situação antes de glosas e outros descontos',
   ]
   const number = (n: number) => (n / 100).toFixed(2).replace('.', ',')
   const list = rows.map((r) => [
     ...[r.unit, r.period, r.term, date(r.from), date(r.to)].map(quote),
     ...keys.map((k) => number(r[k])),
     r.proposed !== null ? number(r.proposed) : '',
+    number(compareCosts(r).amount),
+    compareCosts(r).status,
   ])
   const file = new Blob(['\uFEFF' + [header, ...list].map((line) => line.join(';')).join('\r\n')], {
     type: 'text/csv;charset=utf-8',
@@ -92,17 +96,36 @@ export function Detail({ entry, close }: { entry: Entry; close: () => void }) {
       <Terms entry={entry} />
       <dl>
         {keys.map((k) => (
-          <div key={k} className={k === 'balance' || k === 'revenue' ? 'subtotal' : ''}>
-            <dt>{fields[k]}</dt>
-            <dd className={entry[k] < 0 ? 'negative' : ''}>{money(entry[k])}</dd>
-          </div>
+          <Fragment key={k}>
+            <div className={k === 'balance' || k === 'revenue' ? 'subtotal' : ''}>
+              <dt>{fields[k]}</dt>
+              <dd className={entry[k] < 0 ? 'negative' : ''}>{money(entry[k])}</dd>
+            </div>
+            {k === 'cost' && (
+              <div className="detail-result">
+                <dt>Receita total − custo realizado</dt>
+                <dd>
+                  <CostResult figures={entry} />
+                </dd>
+              </div>
+            )}
+          </Fragment>
         ))}
       </dl>
       {entry.proposed !== null && <p>T.A. em elaboração · {money(entry.proposed)}</p>}
     </Modal>
   )
 }
-const columns = ['funding', 'nursing', 'returns', 'revenue', 'cost', 'denied', 'balance'] as const
+const columns = [
+  'funding',
+  'nursing',
+  'returns',
+  'revenue',
+  'cost',
+  'result',
+  'denied',
+  'balance',
+] as const
 export function Breakdown({
   rows,
   total,
@@ -132,7 +155,7 @@ export function Breakdown({
                 </button>
               </th>
               {columns.map((k) => (
-                <th key={k}>{fields[k]}</th>
+                <th key={k}>{k === 'result' ? 'Receita − custo' : fields[k]}</th>
               ))}
             </tr>
           </thead>
@@ -145,11 +168,17 @@ export function Breakdown({
                     <ChevronRight size={14} />
                   </button>
                 </td>
-                {columns.map((k) => (
-                  <td key={k} className={k === 'balance' ? (r[k] < 0 ? 'negative' : 'positive') : ''}>
-                    {money(r[k])}
-                  </td>
-                ))}
+                {columns.map((k) =>
+                  k === 'result' ? (
+                    <td key={k}>
+                      <CostResult figures={r} />
+                    </td>
+                  ) : (
+                    <td key={k} className={k === 'balance' ? (r[k] < 0 ? 'negative' : 'positive') : ''}>
+                      {money(r[k])}
+                    </td>
+                  ),
+                )}
               </tr>
             ))}
           </tbody>
@@ -157,7 +186,7 @@ export function Breakdown({
             <tr>
               <th>Total</th>
               {columns.map((k) => (
-                <th key={k}>{money(total[k])}</th>
+                <th key={k}>{k === 'result' ? <CostResult figures={total} /> : money(total[k])}</th>
               ))}
             </tr>
           </tfoot>

@@ -8,8 +8,8 @@ import {
   TableProperties,
   ChartNoAxesColumn,
 } from 'lucide-react'
-import { fields, type Entry, type Field, type Figures, label, money } from './model'
-import { Modal } from './ui'
+import { fields, type Entry, type Field, type Figures, label, money, totals } from './model'
+import { CostResult, Modal } from './ui'
 
 const indicators = [
   { key: 'revenue', icon: ArrowDownLeft, color: '#00996d' },
@@ -350,6 +350,16 @@ function Plot({
                 {fields[k]} <b>{money(current[k])}</b>
               </div>
             ))}
+            {!balance && (
+              <>
+                <CostResult figures={current} />
+                <small>Antes de glosas e outros descontos</small>
+                <div>
+                  Saldo financeiro{' '}
+                  <b className={current.balance < 0 ? 'negative' : ''}>{money(current.balance)}</b>
+                </div>
+              </>
+            )}
             {!balance && current.proposed !== null && (
               <div>
                 Em elaboração <b>{money(current.proposed)}</b>
@@ -372,8 +382,18 @@ export function Chart({
 }) {
   const [expanded, expand] = useState(false)
   const [table, view] = useState(false)
-  const title = balance ? 'Saldo financeiro mensal' : 'Receita x custo realizado'
-  const plot = (large: boolean) => <Plot {...{ rows, balance, select, large }} />
+  const title = balance ? 'Saldo financeiro mensal' : 'Receita total x custo realizado'
+  const plot = (large: boolean) => (
+    <>
+      {!balance && (
+        <div className="period-result">
+          <CostResult figures={totals(rows)} period />
+          <span>Antes de glosas e outros descontos</span>
+        </div>
+      )}
+      <Plot {...{ rows, balance, select, large }} />
+    </>
+  )
   return (
     <section className={'panel chart ' + (balance ? 'saldo' : '')}>
       <div className="panel-head">

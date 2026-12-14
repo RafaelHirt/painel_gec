@@ -26,6 +26,8 @@ Após a criação da primeira conta, o cadastro persistido passa a definir os ac
 
 ## Dados e atualização
 
+O comparativo **Receita total x custo realizado** subtrai o custo da receita em cada mês e no período filtrado. A diferença positiva indica superávit, a negativa indica déficit e a diferença zero indica equilíbrio. O saldo financeiro inclui também as glosas e os outros descontos da planilha.
+
 A função agendada roda no deploy de produção diariamente às 09:00 UTC (06:00 em Brasília). O primeiro acesso autenticado importa a planilha se não houver cópia. Após a importação, o navegador consulta a cópia do servidor a cada 15 minutos. Falhas de download ou validação preservam a última cópia válida. Mais de 36 horas sem atualização geram aviso.
 
 A importação lê a aba `Planilha1` e os cabeçalhos definidos em `server/sheet.ts`. A competência vem de **Mês/Ano** e usa **Ano** e **Mês** quando a data não está disponível. Espaços são removidos nas extremidades e as duas grafias de P. Goianésia são unificadas. Aditivo e vigência no topo são os últimos informados para a unidade. O detalhe de cada mês mostra o termo histórico.

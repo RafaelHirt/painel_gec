@@ -52,6 +52,12 @@ export function totals(rows: Entry[]) {
   for (const key of keys) result[key] = rows.reduce((n, r) => n + r[key], 0)
   return result
 }
+// Diferença em centavos, antes de glosas e outros descontos.
+export function compareCosts({ revenue, cost }: Pick<Figures, 'revenue' | 'cost'>) {
+  const amount = revenue - cost
+  const status = amount < 0 ? 'Déficit' : amount > 0 ? 'Superávit' : 'Equilíbrio'
+  return { amount, status }
+}
 export const selectRows = (all: Entry[], unit: string, year: string, month: string) =>
   all.filter(
     (r) =>
