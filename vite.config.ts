@@ -22,14 +22,7 @@ export default defineConfig({
             headers: req.headers as Record<string, string>,
             body: chunks.length ? Buffer.concat(chunks) : undefined,
           })
-          const demo =
-            req.method === 'GET' &&
-            req.url === '/api/data' &&
-            !env.GEC_SHAREPOINT_URL &&
-            !env.GEC_ADMIN_PASSWORD &&
-            !env.GEC_ADMIN_EMAIL &&
-            !(await store.read('snapshot'))
-          const response = demo ? Response.json(sample()) : await api(request, store, env, true)
+          const response = await api(request, store, env, { sample })
           res.writeHead(response.status, Object.fromEntries(response.headers))
           res.end(Buffer.from(await response.arrayBuffer()))
         })

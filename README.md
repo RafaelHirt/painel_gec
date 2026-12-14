@@ -21,6 +21,7 @@ Após a criação da primeira conta, o cadastro persistido passa a definir os ac
 
 - **Leitor** consulta todas as unidades, abre competências no gráfico e exporta os dados filtrados.
 - **Administrador** também cadastra, desativa e reativa contas e atualiza a planilha. Desativar uma conta revoga suas sessões.
+- Contas criadas em **Configurações** recebem uma senha temporária. No primeiro acesso, leitores e administradores precisam definir uma senha diferente com pelo menos 12 caracteres. Até lá, a API bloqueia os dados e as funções administrativas. Sair ou recarregar a página mantém a exigência. O administrador inicial do Netlify e as contas anteriores à implantação dessa regra mantêm seus acessos.
 - Senhas são armazenadas como hashes scrypt com sal aleatório. Os cookies de produção são seguros e HttpOnly. As sessões duram oito horas. Cinco erros consecutivos bloqueiam a conta por 15 minutos.
 
 ## Dados e atualização

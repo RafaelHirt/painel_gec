@@ -34,7 +34,7 @@ import {
   selectRows,
 } from './model'
 import { Brand, Dropdown, Modal, useMenu } from './ui'
-import { AccountForm, Settings, Login } from './auth'
+import { AccountForm, FirstAccess, Settings, Login } from './auth'
 import { Cards, Chart, Composition } from './charts'
 import { Breakdown, Detail, Export, Terms } from './detail'
 
@@ -369,6 +369,7 @@ function App() {
         Carregando painel…
       </div>
     )
+  if (session.user?.mustChangePassword) return <FirstAccess change={change} />
   return session.user ? (
     <Dashboard session={{ ...session, user: session.user }} change={change} />
   ) : (

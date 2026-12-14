@@ -14,14 +14,23 @@ import { type User, type Session, type Snapshot, timestamp } from './model'
 import { request } from './api'
 import { Brand, Modal } from './ui'
 
-function Password({ label = 'Senha', current = false }: { label?: string; current?: boolean }) {
+function Password({
+  label = 'Senha',
+  name = 'password',
+  current = false,
+}: {
+  label?: string
+  name?: 'current' | 'password' | 'confirmation'
+  current?: boolean
+}) {
   const [visible, toggle] = useState(false)
   return (
     <label>
       {label}
       <span className="pass">
         <input
-          name={label === 'Senha atual' ? 'current' : 'password'}
+          name={name}
+          aria-label={label}
           type={visible ? 'text' : 'password'}
           required
           autoComplete={current ? 'current-password' : 'new-password'}
@@ -103,6 +112,56 @@ export function Login({ session, change }: { session: Session; change: (s: Sessi
     </div>
   )
 }
+export function FirstAccess({ change }: { change: (s: Session) => void }) {
+  const [err, error] = useState('')
+  const [pending, setPending] = useState(false)
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const { current, password, confirmation } = Object.fromEntries(new FormData(e.currentTarget))
+    if (password !== confirmation) return error('As senhas não coincidem. Confira a confirmação.')
+    if (password === current) return error('A nova senha deve ser diferente da senha temporária.')
+    await send('password', { current, password })
+  }
+  async function send(path: 'password' | 'logout', data: object) {
+    setPending(true)
+    error('')
+    try {
+      change(await request<Session>(path, data))
+    } catch (e) {
+      error((e as Error).message)
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <div className="login">
+      <Brand />
+      <section className="panel">
+        <h1>Crie sua senha</h1>
+        <p>
+          No primeiro acesso, substitua a senha temporária por uma senha pessoal de pelo menos 12
+          caracteres.
+        </p>
+        <form onSubmit={submit}>
+          <Password name="current" label="Senha temporária" current />
+          <Password label="Nova senha" />
+          <Password name="confirmation" label="Confirme a nova senha" />
+          {err && (
+            <p className="error" role="alert">
+              {err}
+            </p>
+          )}
+          <button className="primary" disabled={pending}>
+            Salvar e acessar o painel
+          </button>
+          <button type="button" className="text" disabled={pending} onClick={() => send('logout', {})}>
+            Sair
+          </button>
+        </form>
+      </section>
+    </div>
+  )
+}
 export function AccountForm({
   close,
   created,
@@ -153,9 +212,10 @@ export function AccountForm({
             </p>
           </>
         ) : (
-          <Password label="Senha atual" current />
+          <Password name="current" label="Senha atual" current />
         )}
-        <Password label={created ? 'Senha inicial' : 'Nova senha'} />
+        <Password label={created ? 'Senha temporária' : 'Nova senha'} />
+        {created && <p>O usuário precisará trocar essa senha no primeiro acesso.</p>}
         {err && (
           <p className="error" role="alert">
             {err}
@@ -252,8 +312,16 @@ export function Settings({
                   <td>{a.email}</td>
                   <td>{a.role === 'admin' ? 'Administrador' : 'Leitor'}</td>
                   <td>
-                    <span className={'badge ' + (a.active ? '' : 'inactive')}>
-                      {a.active ? 'Ativo' : 'Inativo'}
+                    <span
+                      className={
+                        'badge ' + (!a.active ? 'inactive' : a.mustChangePassword ? 'pending' : '')
+                      }
+                    >
+                      {!a.active
+                        ? 'Inativo'
+                        : a.mustChangePassword
+                          ? 'Troca de senha pendente'
+                          : 'Ativo'}
                     </span>
                   </td>
                   <td>

@@ -36,7 +36,14 @@ export type Entry = Figures & {
   proposed: number | null
 }
 export type Snapshot = { rows: Entry[]; updatedAt: string; demo?: boolean }
-export type User = { id: string; name: string; email: string; role: 'admin' | 'reader'; active: boolean }
+export type User = {
+  id: string
+  name: string
+  email: string
+  role: 'admin' | 'reader'
+  active: boolean
+  mustChangePassword?: boolean
+}
 export type Session = { user: User | null; local: boolean; setup: boolean }
 export const unique = (values: string[]) =>
   [...new Set(values)].sort((a, b) => a.localeCompare(b, 'pt-BR'))

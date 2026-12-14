@@ -15,7 +15,14 @@ export type Config = {
 }
 const lifetime = 8 * 3600
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
-const publicUser = ({ id, name, email, active, role }: User): User => ({ id, name, email, active, role })
+const publicUser = ({ id, name, email, active, role, mustChangePassword = false }: User): User => ({
+  id,
+  name,
+  email,
+  active,
+  role,
+  mustChangePassword,
+})
 const localUser: User = {
   id: 'dev',
   name: 'Administrador',
@@ -62,17 +69,24 @@ async function createAccount(
     retryAt: 0,
   }
 }
-export async function api(request: Request, store: Store, config: Config, dev = false) {
+function issueSession(account: Account) {
+  const value = randomBytes(32).toString('hex')
+  account.sessions = account.sessions.filter((s) => s.expires > Date.now()).slice(-4)
+  account.sessions.push({ hash: hash(value), expires: Date.now() + lifetime * 1000 })
+  return value
+}
+type Development = { sample: () => Snapshot }
+export async function api(request: Request, store: Store, config: Config, dev?: Development) {
   try {
     return await handle(request, store, config, dev)
   } catch {
     return fail('O serviço está indisponível. Tente novamente em instantes.', 500)
   }
 }
-async function handle(request: Request, store: Store, config: Config, dev: boolean) {
+async function handle(request: Request, store: Store, config: Config, dev?: Development) {
   const url = new URL(request.url)
   const route = request.method + ' ' + url.pathname
-  const local = dev && !config.GEC_ADMIN_PASSWORD && !config.GEC_ADMIN_EMAIL
+  const local = !!dev && !config.GEC_ADMIN_PASSWORD && !config.GEC_ADMIN_EMAIL
   const cookieName = dev ? 'gec' : '__Host-gec'
   const cookie = (token: string) =>
     cookieName +
@@ -124,7 +138,7 @@ async function handle(request: Request, store: Store, config: Config, dev: boole
         )
   const session = { local, setup, user: user ? publicUser(user) : null }
   if (route === 'GET /api/session') return json(session)
-  if (route === 'POST /api/local' && local)
+  if (route === 'POST /api/local' && local && !user?.mustChangePassword)
     return json({ ...session, user: localUser }, 200, cookie('dev'))
   if (route === 'POST /api/login') {
     if (setup) return fail('Configure o administrador inicial no Netlify.', 503)
@@ -146,9 +160,7 @@ async function handle(request: Request, store: Store, config: Config, dev: boole
     }
     account.failed = 0
     account.retryAt = 0
-    const value = randomBytes(32).toString('hex')
-    account.sessions = account.sessions.filter((s) => s.expires > Date.now()).slice(-4)
-    account.sessions.push({ hash: hash(value), expires: Date.now() + lifetime * 1000 })
+    const value = issueSession(account)
     if (!(await save())) return conflict()
     return json({ ...session, user: publicUser(account) }, 200, cookie(value))
   }
@@ -169,15 +181,21 @@ async function handle(request: Request, store: Store, config: Config, dev: boole
       (await passwordHash(body.current, account.password.split(':')[0])) !== account.password
     )
       return fail('Senha atual incorreta.')
+    if (password === body.current) return fail('Escolha uma senha diferente da atual.')
     account.password = await passwordHash(password)
-    account.sessions = account.sessions.filter((s) => s.hash === hash(token ?? ''))
-    return (await save()) ? json({ ok: true }) : conflict()
+    account.mustChangePassword = false
+    account.sessions = []
+    const value = issueSession(account)
+    if (!(await save())) return conflict()
+    return json({ ...session, user: publicUser(account), ok: true }, 200, cookie(value))
   }
+  if (user.mustChangePassword) return fail('Troque a senha temporária para acessar o painel.', 403)
   if (route === 'GET /api/data' || route === 'POST /api/sync') {
     if (request.method === 'POST' && user.role !== 'admin') return fail('Acesso restrito.', 403)
     if (request.method === 'GET') {
       const snapshot = await store.read<Snapshot>('snapshot')
       if (snapshot) return json(snapshot.data)
+      if (local && !config.GEC_SHAREPOINT_URL) return json(dev.sample())
     }
     if (!config.GEC_SHAREPOINT_URL)
       return fail('Configure GEC_SHAREPOINT_URL no servidor para importar Dados GEC.xlsx.', 503)
@@ -204,7 +222,14 @@ async function handle(request: Request, store: Store, config: Config, dev: boole
     )
       return fail('Confira os campos e use uma senha com pelo menos 12 caracteres.')
     if (accounts.some((a) => a.email === email)) return fail('Já existe uma conta com este e-mail.', 409)
-    accounts.push(await createAccount(name, email, body.role === 'admin' ? 'admin' : 'reader', password))
+    const account = await createAccount(
+      name,
+      email,
+      body.role === 'admin' ? 'admin' : 'reader',
+      password,
+    )
+    account.mustChangePassword = true
+    accounts.push(account)
   } else if (route === 'POST /api/access') {
     const target = accounts.find((a) => a.id === body.id)
     if (!target || target.id === user.id || typeof body.active !== 'boolean')

@@ -740,6 +740,10 @@ td {
   background: #edf0f5;
   color: var(--muted);
 }
+.badge.pending {
+  background: #fff2de;
+  color: #8b4b17;
+}
 .source p,
 .hint {
   font-size: 13px;
